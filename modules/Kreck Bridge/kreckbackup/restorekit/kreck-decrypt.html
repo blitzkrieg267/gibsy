@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KRECK restore — decrypt a backup</title>
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1f2937;--ln:#cbd5e1;--ac:#2563eb}@media(prefers-color-scheme:dark){:root{--bg:#111827;--fg:#e5e7eb;--ln:#374151;--ac:#60a5fa}}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:16px}label{display:block;margin:14px 0 4px;font-weight:600}input[type=file]{width:100%}button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;margin-top:16px;cursor:pointer}button:disabled{opacity:.5}#out{margin-top:16px;padding:12px;border:1px solid var(--ln);border-radius:8px;word-break:break-all}.err{color:#dc2626}.ok{color:#16a34a}small{opacity:.75}</style></head><body><main>
+<h1>Decrypt a KRECK backup</h1><p>Everything happens inside this page — your files and key never leave your computer. Works offline.</p>
+<label for="f">1. Encrypted backup file (.kbk)</label><input type="file" id="f" accept=".kbk">
+<label for="k">2. Recovery key file (kreck-recovery-key.pem)</label><input type="file" id="k" accept=".pem,.txt,.key">
+<button id="go">Decrypt</button><p><small>Files over about 1 GB may not fit in browser memory — use <code>kreck-decrypt.php</code> or the OpenSSL steps in README.txt.</small></p><div id="out" hidden></div>
+<script>
+const $=id=>document.getElementById(id),out=$('out');
+function say(t,c){out.hidden=false;out.className=c||'';out.textContent=t}
+function pemToDer(p){const b=p.replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
+const hex=b=>Array.from(new Uint8Array(b),x=>('0'+x.toString(16)).slice(-2)).join('');
+$('go').onclick=async()=>{const bf=$('f').files[0],kf=$('k').files[0];if(!bf||!kf){say('Choose both files first.','err');return}
+$('go').disabled=true;try{say('Reading…');const buf=new Uint8Array(await bf.arrayBuffer()),pem=await kf.text();
+if(new TextDecoder().decode(buf.subarray(0,8))!=='KRECKBK1')throw new Error('This is not a KRECK encrypted backup.');
+if(!/BEGIN PRIVATE KEY/.test(pem))throw new Error('That key file is not a recovery key (it should contain BEGIN PRIVATE KEY).');
+const L=(buf[8]<<8)|buf[9],wrapped=buf.subarray(10,10+L),iv=buf.subarray(10+L,26+L),hl=26+L,tag=buf.subarray(buf.length-32),ct=buf.subarray(hl,buf.length-32);
+if(ct.length<16||ct.length%16)throw new Error('The file is damaged or incomplete.');
+const key=await crypto.subtle.importKey('pkcs8',pemToDer(pem),{name:'RSA-OAEP',hash:'SHA-1'},false,['decrypt']);
+let keys;try{keys=new Uint8Array(await crypto.subtle.decrypt({name:'RSA-OAEP'},key,wrapped))}catch(e){throw new Error('Wrong recovery key for this backup.')}
+const mk=await crypto.subtle.importKey('raw',keys.subarray(32,64),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+say('Checking integrity…');const good=await crypto.subtle.verify('HMAC',mk,tag,buf.subarray(0,buf.length-32));if(!good)throw new Error('INTEGRITY CHECK FAILED: the file was changed or damaged. Not decrypting.');
+say('Decrypting…');const ak=await crypto.subtle.importKey('raw',keys.subarray(0,32),{name:'AES-CBC'},false,['decrypt']);
+const plain=await crypto.subtle.decrypt({name:'AES-CBC',iv},ak,ct);const sha=hex(await crypto.subtle.digest('SHA-256',plain));
+const name=bf.name.replace(/\.kbk$/,'')||'backup.out',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([plain]));a.download=name;a.textContent='Save '+name;a.style.display='block';a.style.marginTop='8px';
+out.hidden=false;out.className='ok';out.textContent='Decrypted and verified. SHA-256 of the result: '+sha+' — compare it with manifest.json.';out.appendChild(a);a.click()}
+catch(e){say(e.message||String(e),'err')}$('go').disabled=false};
+</script></main></body></html>

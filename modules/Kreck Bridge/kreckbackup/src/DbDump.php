@@ -73,11 +73,12 @@ class DbDump
         foreach ($tables as $t) {
             $q = '`' . str_replace('`', '``', $t) . '`'; $c = $pdo->query('SHOW CREATE TABLE ' . $q)->fetch(\PDO::FETCH_NUM);
             $w("DROP TABLE IF EXISTS $q;\n" . $c[1] . ";\n\n");
+            $bits = []; foreach ($pdo->query('SHOW COLUMNS FROM ' . $q)->fetchAll(\PDO::FETCH_NUM) as $ci => $cr) $bits[$ci] = stripos((string) $cr[1], 'bit(') === 0;
             $st = $pdo->query('SELECT * FROM ' . $q); $cols = null; $bin = []; $num = []; $batch = []; $size = 0;
             while ($row = $st->fetch(\PDO::FETCH_NUM)) {
                 if ($cols === null) { $cols = []; for ($i = 0, $m = $st->columnCount(); $i < $m; $i++) { $cm = $st->getColumnMeta($i); $cols[] = '`' . str_replace('`', '``', $cm['name']) . '`'; $fl = $cm['flags'] ?? []; $bin[$i] = in_array('blob', $fl, true) && in_array('binary', $fl, true) || (($cm['native_type'] ?? '') === 'BLOB' && ($cm['len'] ?? 0) > 0 && in_array('binary', $fl, true)); $num[$i] = in_array($cm['native_type'] ?? '', ['LONG', 'LONGLONG', 'SHORT', 'TINY', 'INT24', 'NEWDECIMAL', 'FLOAT', 'DOUBLE', 'YEAR'], true); } }
                 $vals = [];
-                foreach ($row as $i => $v) $vals[] = $v === null ? 'NULL' : ($bin[$i] && $v !== '' ? '0x' . bin2hex($v) : ($num[$i] && is_numeric($v) ? (string) $v : $pdo->quote($v)));
+                foreach ($row as $i => $v) $vals[] = $v === null ? 'NULL' : (!empty($bits[$i]) ? (ctype_digit((string) $v) ? (string) (int) $v : '0x' . bin2hex($v)) : ($bin[$i] && $v !== '' ? '0x' . bin2hex($v) : ($num[$i] && is_numeric($v) ? (string) $v : $pdo->quote($v))));
                 $line = '(' . implode(',', $vals) . ')'; $batch[] = $line; $size += strlen($line);
                 if ($size > 900000) { $w("INSERT INTO $q (" . implode(',', $cols) . ") VALUES\n" . implode(",\n", $batch) . ";\n"); $batch = []; $size = 0; }
                 if ((++$n & 4095) === 0 && $tick) $tick();
