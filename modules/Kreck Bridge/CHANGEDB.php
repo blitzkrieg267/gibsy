@@ -548,3 +548,20 @@ UPDATE gibbonSetting SET value='BWP P' WHERE scope='System' AND name='currency' 
 CREATE TABLE IF NOT EXISTS kreckEventLedger (sourceID VARCHAR(190) NOT NULL, kind VARCHAR(30) NOT NULL DEFAULT '', eventDate DATE NULL, contentHash CHAR(40) NOT NULL, status ENUM('Synced','Pending','Skipped','Failed') NOT NULL DEFAULT 'Pending', message VARCHAR(255) NULL, timestampSynced DATETIME NULL, timestampUpdated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (sourceID), KEY eventDate (eventDate), KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
 CREATE TABLE IF NOT EXISTS kreckEventRun (kreckEventRunID INT UNSIGNED AUTO_INCREMENT, started DATETIME NOT NULL, finished DATETIME NULL, `trigger` VARCHAR(20) NOT NULL DEFAULT 'manual', ok ENUM('Y','N') NOT NULL DEFAULT 'N', summary TEXT NULL, PRIMARY KEY (kreckEventRunID)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
 ";
+
+// -> 0.5.35: Data & Backups (administrators only): tables + action + permission. Idempotent.
+++ $count;
+$sql[$count][0] = '0.5.34';
+$sql[$count][1] = "
+CREATE TABLE IF NOT EXISTS kreckBackupJob (id INT UNSIGNED AUTO_INCREMENT, data MEDIUMTEXT NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+CREATE TABLE IF NOT EXISTS kreckBackupDest (id INT UNSIGNED AUTO_INCREMENT, data MEDIUMTEXT NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+CREATE TABLE IF NOT EXISTS kreckBackupRun (id INT UNSIGNED AUTO_INCREMENT, jobID INT UNSIGNED NOT NULL DEFAULT 0, data MEDIUMTEXT NOT NULL, PRIMARY KEY (id), KEY jobID (jobID)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+CREATE TABLE IF NOT EXISTS kreckBackupSetting (name VARCHAR(64) NOT NULL, value MEDIUMTEXT NULL, PRIMARY KEY (name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+INSERT INTO gibbonAction (gibbonModuleID,name,precedence,category,description,URLList,entryURL,entrySidebar,menuShow,defaultPermissionAdmin,defaultPermissionTeacher,defaultPermissionStudent,defaultPermissionParent,defaultPermissionSupport,categoryPermissionStaff,categoryPermissionStudent,categoryPermissionParent,categoryPermissionOther)
+ SELECT (SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge'),'Data & Backups',4,'Bridge','Schedule off-site copies of the database and uploads (NAS, S3-compatible buckets, SFTP, FTP, WebDAV), dump the database on demand and download it directly, with optional encryption.','kreck_data.php,kreck_data_download.php,kreck_data_ajax.php','kreck_data.php','Y','Y','Y','N','N','N','N','Y','N','N','N'
+ FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM gibbonAction WHERE name='Data & Backups' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge'));end
+INSERT INTO gibbonPermission (gibbonRoleID,gibbonActionID)
+ SELECT r.gibbonRoleID,(SELECT gibbonActionID FROM gibbonAction WHERE name='Data & Backups' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge'))
+ FROM gibbonRole r WHERE r.name='Administrator'
+ AND NOT EXISTS (SELECT 1 FROM gibbonPermission p WHERE p.gibbonRoleID=r.gibbonRoleID AND p.gibbonActionID=(SELECT gibbonActionID FROM gibbonAction WHERE name='Data & Backups' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge')));end
+";

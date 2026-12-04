@@ -124,6 +124,7 @@ class KreckHomePanel
         ['kreck_lms.php', __('KRECK LMS Classes'), __('Browse classes and activities imported from the KRECK LMS, and import SMS links.'), 'M4 6h16M4 12h16M4 18h10'],
         ['kreck_marks.php', __('KRECK LMS Marks'), __('Review the gradebook marks exported from the KRECK LMS onto the school record.'), 'M5 13l4 4L19 7'],
         ['kreck_salary.php', __('Staff Salaries'), __('Record recurring staff salary definitions that drive the payroll run.'), 'M12 1v22M17 5H9a3 3 0 000 6h6a3 3 0 010 6H6'],
+        ['kreck_data.php', __('Data & Backups'), __('Schedule off-site copies of the database and uploads, or dump and download them now.'), 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7'],
         ['kreck_settings.php', __('KRECK Settings'), __('Set the KRECK LMS endpoint and token, and run the connection heartbeat.'), 'M10 3h4l1 3 3 1v4l-3 1-1 3h-4l-1-3-3-1V7l3-1z'],
     ];
     $visibleActions = [];

@@ -17,7 +17,7 @@ $description = 'KRECK SMS↔LMS bridge: synchronizes institution manifests, mana
 $entryURL    = 'kreck_home.php';
 $type        = 'Additional';   // Installer rejects anything that is not 'Additional'.
 $category    = 'Other';
-$version     = '0.5.34';        // gibbonModule.version is varchar(8).
+$version     = '0.5.35';        // gibbonModule.version is varchar(8).
 $author      = 'KRECK MicroLearn';
 $url         = 'https://krecke.example';
 
@@ -258,6 +258,14 @@ $moduleTables[] = "CREATE TABLE `kreckLmsAssignmentPlan` (
     KEY `year_active` (`gibbonSchoolYearID`,`active`),
     KEY `class_due` (`gibbonCourseClassID`,`dueDate`,`dueTime`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+
+
+// Data & Backups (0.5.35): JSON rows for jobs, destinations, run history and settings. Secrets inside destination
+// configs are stored encrypted by the module; the private recovery key is never stored anywhere.
+$moduleTables[] = "CREATE TABLE `kreckBackupJob` (`id` INT UNSIGNED AUTO_INCREMENT, `data` MEDIUMTEXT NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+$moduleTables[] = "CREATE TABLE `kreckBackupDest` (`id` INT UNSIGNED AUTO_INCREMENT, `data` MEDIUMTEXT NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+$moduleTables[] = "CREATE TABLE `kreckBackupRun` (`id` INT UNSIGNED AUTO_INCREMENT, `jobID` INT UNSIGNED NOT NULL DEFAULT 0, `data` MEDIUMTEXT NOT NULL, PRIMARY KEY (`id`), KEY `jobID` (`jobID`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+$moduleTables[] = "CREATE TABLE `kreckBackupSetting` (`name` VARCHAR(64) NOT NULL, `value` MEDIUMTEXT NULL, PRIMARY KEY (`name`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
 
 // --- Actions (INSERT INTO gibbonAction; permissions granted per flag) --------
 $actionRows = [];
@@ -615,6 +623,28 @@ $actionRows[] = [
     'menuShow'                  => 'Y',
     'defaultPermissionAdmin'    => 'Y',
     'defaultPermissionTeacher'  => 'Y',
+    'defaultPermissionStudent'  => 'N',
+    'defaultPermissionParent'   => 'N',
+    'defaultPermissionSupport'  => 'N',
+    'categoryPermissionStaff'   => 'Y',
+    'categoryPermissionStudent' => 'N',
+    'categoryPermissionParent'  => 'N',
+    'categoryPermissionOther'   => 'N',
+];
+
+
+$actionRows[] = [
+    // Data & Backups: administrators only.
+    'name'                      => 'Data & Backups',
+    'precedence'                => 4,
+    'category'                  => 'Bridge',
+    'description'               => 'Schedule off-site copies of the database and uploads (NAS, S3-compatible buckets, SFTP, FTP, WebDAV), dump the database on demand and download it directly, with optional encryption.',
+    'URLList'                   => 'kreck_data.php,kreck_data_download.php,kreck_data_ajax.php',
+    'entryURL'                  => 'kreck_data.php',
+    'entrySidebar'              => 'Y',
+    'menuShow'                  => 'Y',
+    'defaultPermissionAdmin'    => 'Y',
+    'defaultPermissionTeacher'  => 'N',
     'defaultPermissionStudent'  => 'N',
     'defaultPermissionParent'   => 'N',
     'defaultPermissionSupport'  => 'N',
