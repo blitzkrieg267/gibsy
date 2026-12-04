@@ -182,7 +182,7 @@ class Page
     {
         $o = '<form method="post" class="kbk-card kbk-form" action="' . self::e($c['url'](['tab' => 'settings'])) . '">' . $c['csrf'] . '<input type="hidden" name="kbk_action" value="save_settings"><h3>Failure alerts</h3><label>E-mail addresses (comma separated)<input name="notify_emails" value="' . self::e($s->setting('notify_emails', '')) . '" placeholder="it@school.example, head@school.example"></label><p><button class="kbk-btn pri">Save</button></p></form>';
         $o .= '<div class="kbk-card"><h3>Make scheduled backups run</h3>';
-        if (!empty($c['cli'])) $o .= '<p>Add this line to the server&#39;s cron (every 5 minutes is plenty — it only works when a job is due):</p><pre class="kbk-pre">*/5 * * * * ' . self::e((Util::phpCli() ?: 'php') . ' ' . $c['cli'] . ' --due') . '</pre>';
+        if (!empty($c['cli']) && empty($c['hidecron'])) $o .= '<p>Add this line to the server&#39;s cron (every 5 minutes is plenty — it only works when a job is due):</p><pre class="kbk-pre">*/5 * * * * ' . self::e((Util::phpCli() ?: 'php') . ' ' . $c['cli'] . ' --due') . '</pre>';
         if (!empty($c['webcron'])) $o .= '<p>No shell cron? Point an external uptime/cron service at this address every 5 minutes:</p><pre class="kbk-pre">' . self::e($c['webcron']) . '</pre>';
         if (!empty($c['note'])) $o .= '<p class="kbk-note">' . self::e($c['note']) . '</p>';
         $o .= '</div><div class="kbk-card"><h3>This server</h3>';
