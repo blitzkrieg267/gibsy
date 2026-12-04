@@ -11,7 +11,7 @@ class Archive
         $tar = Util::which('tar');
         if ($tar) {
             $out = $base . '.tar.gz'; $cmd = [$tar, '-czf', $out];
-            foreach ($roots as $r) { $lab = $r['label'] ?? basename($r['path']); foreach ((array) ($r['exclude'] ?? []) as $e) $cmd[] = '--exclude=' . $lab . '/' . trim($e, '/'); }
+            foreach ($roots as $r) { $lab = basename(rtrim($r['path'], '/')); foreach ((array) ($r['exclude'] ?? []) as $e) $cmd[] = '--exclude=' . $lab . '/' . trim($e, '/'); }
             foreach ($roots as $r) { $cmd[] = '-C'; $cmd[] = dirname($r['path']); $cmd[] = basename($r['path']); }
             $res = Util::run($cmd, [], null, 3600);
             if ($res['code'] === 0 || ($res['code'] === 1 && is_file($out))) return [$out, 'files.tar.gz'];   // 1 = files changed while reading

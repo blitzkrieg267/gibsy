@@ -23,14 +23,14 @@ class Webdav extends Destination
     private function req(string $method, string $name, array $o = []): array
     {
         $url = rtrim((string) $this->cfg('url'), '/') . ($name !== '' ? '/' . rawurlencode($name) : '/');
-        return Http::request($url, ['method' => $method, 'userpwd' => $this->cfg('username') . ':' . $this->cfg('password'), 'allow_insecure' => $this->cfg('allow_insecure') === '1', 'ca_bundle' => $this->cfg('ca_bundle')] + $o);
+        return Http::request($url, ['method' => $method, 'userpwd' => $this->cfg('username') . ':' . $this->cfg('password'), 'auth' => 'basic', 'allow_insecure' => $this->cfg('allow_insecure') === '1', 'ca_bundle' => $this->cfg('ca_bundle')] + $o);
     }
 
     private function mkcols(): void
     {
         $p = parse_url($this->cfg('url')); $segs = array_values(array_filter(explode('/', $p['path'] ?? ''), 'strlen')); $base = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
         $r = $this->req('PROPFIND', '', ['headers' => ['Depth: 0']]); if ($r['code'] === 207 || $r['code'] === 200) return;
-        $acc = ''; foreach ($segs as $s) { $acc .= '/' . $s; $c = Http::request($base . $acc . '/', ['method' => 'MKCOL', 'userpwd' => $this->cfg('username') . ':' . $this->cfg('password'), 'allow_insecure' => $this->cfg('allow_insecure') === '1', 'ca_bundle' => $this->cfg('ca_bundle')]); }
+        $acc = ''; foreach ($segs as $s) { $acc .= '/' . $s; $c = Http::request($base . $acc . '/', ['method' => 'MKCOL', 'userpwd' => $this->cfg('username') . ':' . $this->cfg('password'), 'auth' => 'basic', 'allow_insecure' => $this->cfg('allow_insecure') === '1', 'ca_bundle' => $this->cfg('ca_bundle')]); }
     }
 
     public function test(): array { try { $this->mkcols(); } catch (\Throwable $e) { return [false, Util::redact($e->getMessage())]; } return $this->roundTrip('Connected.'); }

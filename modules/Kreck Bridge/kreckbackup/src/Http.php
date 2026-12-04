@@ -13,7 +13,7 @@ class Http
 
     public static function isPrivate(string $ip): bool
     {
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        return filter_var($ip, FILTER_VALIDATE_IP) !== false && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 
     /** @return array{0:bool,1:string} */
@@ -22,6 +22,7 @@ class Http
         $p = parse_url($url); if (!$p || empty($p['host']) || empty($p['scheme'])) return [false, 'Invalid URL.'];
         if (!in_array(strtolower($p['scheme']), ['http', 'https'], true)) return [false, 'Only http(s) URLs are allowed.'];
         $host = trim($p['host'], '[]'); $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : (gethostbyname($host) ?: $host);
+        if (strtolower($p['scheme']) === 'http' && !$allowInsecure && !filter_var($ip, FILTER_VALIDATE_IP)) return [false, 'Could not look up that address, and plain http needs a known private address. Use https.'];
         if (self::blockedIp($ip)) return [false, 'That address is not allowed (link-local / metadata range).'];
         if (strtolower($p['scheme']) === 'http' && !$allowInsecure && !self::isPrivate($ip)) return [false, 'Plain http is only allowed for private network or localhost addresses. Use https, or tick “allow insecure”.'];
         return [true, ''];
