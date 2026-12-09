@@ -1,0 +1,14 @@
+# MODE B — no static IP / behind CGNAT. Users arrive through the Cloudflare tunnel (cloudflared -> web:80), so Caddy only serves
+# the private backend name on the LAN with its own internal certificate authority.
+{
+	auto_https disable_redirects
+}
+
+{$SMS_INTERNAL_HOST} {
+	tls internal
+	@peer remote_ip {$PEER_LAN_IP}
+	handle @peer {
+		reverse_proxy web:80
+	}
+	respond 403
+}

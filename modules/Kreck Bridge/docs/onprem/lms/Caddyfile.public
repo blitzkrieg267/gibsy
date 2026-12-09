@@ -1,0 +1,29 @@
+# MODE A — static public IP, ports 80+443 forwarded to this tower. Caddy gets and renews Let's Encrypt certificates.
+{
+	email {$ACME_EMAIL}
+}
+
+# Public front door for users. Moodle's web-service endpoints (used by the SMS link and the Moodle mobile app) are NOT exposed here.
+# If you use the Moodle mobile app, remove the @backend lines and rely on tokens + the app's own protections instead.
+{$LMS_HOST} {
+	encode zstd gzip
+	@backend path /webservice/* /login/token.php
+	respond @backend 404
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy web:80
+}
+
+# Backend link: answers ONLY to the other tower's LAN address (the SMS calling the KRECK web services).
+{$LMS_INTERNAL_HOST} {
+	tls internal
+	@peer remote_ip {$PEER_LAN_IP}
+	handle @peer {
+		reverse_proxy web:80
+	}
+	respond 403
+}

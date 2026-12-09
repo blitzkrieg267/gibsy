@@ -1,0 +1,15 @@
+# MODE B — no static IP / behind CGNAT. Users arrive through the Cloudflare tunnel (cloudflared -> web:80). In the tunnel's
+# public-hostname settings add a path rule so /webservice/* and /login/token.php are not published (or block them with a
+# Cloudflare WAF rule). Caddy serves only the private backend name on the LAN.
+{
+	auto_https disable_redirects
+}
+
+{$LMS_INTERNAL_HOST} {
+	tls internal
+	@peer remote_ip {$PEER_LAN_IP}
+	handle @peer {
+		reverse_proxy web:80
+	}
+	respond 403
+}

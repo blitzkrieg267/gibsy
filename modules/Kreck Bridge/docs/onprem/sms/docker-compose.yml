@@ -1,0 +1,120 @@
+# KRECK SMS (Gibbon) tower. Start:  docker compose up -d     (static IP)   or   docker compose --profile tunnel up -d   (Cloudflare Tunnel)
+# Code lives in ./gibbon (a checkout of the KRECK SMS source). Keep this whole folder on the Linux filesystem (not an NTFS mount).
+name: kreck-sms
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set in .env}
+      MARIADB_DATABASE: ${DB_NAME:-gibbon}
+      MARIADB_USER: ${DB_USER:-gibbon}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set in .env}
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./mariadb.cnf:/etc/mysql/conf.d/kreck.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [internal]          # not published: only the app containers can reach the database
+
+  app:
+    <<: *restart
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - ./gibbon:/var/www/html
+      - backups:/var/kreck-backups
+      - ./extra-ca:/extra-ca:ro
+    extra_hosts:
+      - "${PEER_INTERNAL_HOST:-lms-internal.school.lan}:${PEER_LAN_IP:-192.168.1.12}"
+    networks: [internal]
+
+  web:
+    <<: *restart
+    image: nginx:1.27-alpine
+    depends_on: [app]
+    volumes:
+      - ./gibbon:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [internal]
+
+  # Runs scheduled work: backups that are due, and the SMS->LMS event sync. Every five minutes.
+  cron:
+    <<: *restart
+    build: .
+    depends_on: [app]
+    working_dir: /var/www/html
+    command: >
+      sh -c 'while true; do
+        php "modules/Kreck Bridge/cli/kreck_backup.php" --due;
+        php "modules/Kreck Bridge/cli/kreck_eventSync.php";
+        sleep 300;
+      done'
+    volumes:
+      - ./gibbon:/var/www/html
+      - backups:/var/kreck-backups
+      - ./extra-ca:/extra-ca:ro
+    extra_hosts:
+      - "${PEER_INTERNAL_HOST:-lms-internal.school.lan}:${PEER_LAN_IP:-192.168.1.12}"
+    networks: [internal]
+
+  # Mode A or backend link: TLS front door.
+  caddy:
+    <<: *restart
+    image: caddy:2
+    depends_on: [web]
+    environment:
+      SMS_HOST: ${SMS_HOST}
+      SMS_INTERNAL_HOST: ${SMS_INTERNAL_HOST}
+      ACME_EMAIL: ${ACME_EMAIL}
+      PEER_LAN_IP: ${PEER_LAN_IP}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./${CADDYFILE:-Caddyfile.public}:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    networks: [internal]
+
+  # Mode B: outbound-only tunnel to Cloudflare. No router port-forwarding needed.
+  cloudflared:
+    <<: *restart
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+    networks: [internal]
+
+  # Receives cross-copied backups from the LMS tower over SFTP (set it as an SFTP destination there). LAN address only.
+  backup-sftp:
+    <<: *restart
+    profiles: ["backup-target"]
+    image: atmoz/sftp:latest
+    command: kreckbackup:${BACKUP_SFTP_PASSWORD:-change-me}:1001:1001:incoming
+    ports:
+      - "${BACKUP_SFTP_LAN_IP:-127.0.0.1}:2222:22"
+    volumes:
+      - ./incoming:/home/kreckbackup/incoming
+      - sftphostkeys:/etc/ssh
+    networks: [internal]
+
+volumes:
+  dbdata:
+  backups:
+  caddydata:
+  caddyconfig:
+  sftphostkeys:
+
+networks:
+  internal:

@@ -1,0 +1,41 @@
+<?php
+// Copy to ./moodle/config.php. Reads secrets from the container environment (see docker-compose.yml).
+unset($CFG);
+global $CFG;
+$CFG = new stdClass();
+
+$CFG->dbtype    = 'mariadb';
+$CFG->dblibrary = 'native';
+$CFG->dbhost    = 'db';
+$CFG->dbname    = getenv('DB_NAME') ?: 'moodle';
+$CFG->dbuser    = getenv('DB_USER') ?: 'moodle';
+$CFG->dbpass    = getenv('DB_PASSWORD');
+$CFG->prefix    = 'mdl_';
+$CFG->dboptions = ['dbpersist' => 0, 'dbport' => 3306, 'dbsocket' => '', 'dbcollation' => 'utf8mb4_unicode_ci'];
+
+$CFG->wwwroot   = 'https://' . getenv('LMS_HOST');
+$CFG->dataroot  = '/var/www/moodledata';
+$CFG->admin     = 'admin';
+$CFG->directorypermissions = 02777;
+
+// TLS is ended by Caddy / Cloudflare in front of nginx.
+$CFG->sslproxy = true;
+
+// Sessions in Redis (faster and survives PHP-FPM restarts).
+$CFG->session_handler_class = '\core\session\redis';
+$CFG->session_redis_host = 'redis';
+$CFG->session_redis_port = 6379;
+$CFG->session_redis_prefix = 'sess_';
+
+// Let nginx send files (see /dataroot/ in nginx.conf).
+$CFG->xsendfile = 'X-Accel-Redirect';
+$CFG->xsendfilealiases = ['/dataroot/' => $CFG->dataroot];
+
+// The SMS lives on the LAN. Moodle's own HTTP client blocks private address ranges by default (SSRF protection), which would stop
+// the LMS->SMS webhook. Keep loopback, link-local and cloud-metadata blocked; allow the school's LAN ranges.
+$CFG->curlsecurityblockedhosts = "127.0.0.1\n0.0.0.0\nlocalhost\n169.254.169.254\n::1\n::";
+
+// KRECK Data & Backups: staging folder outside the web root and outside moodledata.
+$CFG->local_kreck_backup_staging = '/var/kreck-backups';
+
+require_once(__DIR__ . '/lib/setup.php');

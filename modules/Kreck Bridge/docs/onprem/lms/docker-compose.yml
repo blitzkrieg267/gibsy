@@ -1,0 +1,132 @@
+# KRECK LMS (Moodle) tower. Start:  docker compose up -d     (static IP)   or   docker compose --profile tunnel up -d   (Cloudflare Tunnel)
+# Code lives in ./moodle (a checkout of the KRECK LMS source, with public/ inside). Keep this whole folder on the Linux filesystem (not an NTFS mount).
+name: kreck-lms
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set in .env}
+      MARIADB_DATABASE: ${DB_NAME:-moodle}
+      MARIADB_USER: ${DB_USER:-moodle}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set in .env}
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./mariadb.cnf:/etc/mysql/conf.d/kreck.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [internal]          # not published: only the app containers can reach the database
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no --maxmemory 512mb --maxmemory-policy allkeys-lru
+    networks: [internal]
+
+  app:
+    <<: *restart
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment: &appenv
+      DB_NAME: ${DB_NAME:-moodle}
+      DB_USER: ${DB_USER:-moodle}
+      DB_PASSWORD: ${DB_PASSWORD}
+      LMS_HOST: ${LMS_HOST}
+    volumes:
+      - ./moodle:/var/www/html
+      - moodledata:/var/www/moodledata
+      - backups:/var/kreck-backups
+      - ./extra-ca:/extra-ca:ro
+    extra_hosts:
+      - "${PEER_INTERNAL_HOST:-sms-internal.school.lan}:${PEER_LAN_IP:-192.168.1.11}"
+    networks: [internal]
+
+  web:
+    <<: *restart
+    image: nginx:1.27-alpine
+    depends_on: [app]
+    volumes:
+      - ./moodle:/var/www/html:ro
+      - moodledata:/var/www/moodledata:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [internal]
+
+  # Moodle cron every minute (includes the KRECK scheduled tasks: due backups, webhook delivery).
+  cron:
+    <<: *restart
+    build: .
+    depends_on: [app]
+    working_dir: /var/www/html
+    environment: *appenv
+    command: sh -c 'while true; do php admin/cli/cron.php; sleep 60; done'
+    volumes:
+      - ./moodle:/var/www/html
+      - moodledata:/var/www/moodledata
+      - backups:/var/kreck-backups
+      - ./extra-ca:/extra-ca:ro
+    extra_hosts:
+      - "${PEER_INTERNAL_HOST:-sms-internal.school.lan}:${PEER_LAN_IP:-192.168.1.11}"
+    networks: [internal]
+
+  # Mode A or backend link: TLS front door.
+  caddy:
+    <<: *restart
+    image: caddy:2
+    depends_on: [web]
+    environment:
+      LMS_HOST: ${LMS_HOST}
+      LMS_INTERNAL_HOST: ${LMS_INTERNAL_HOST}
+      ACME_EMAIL: ${ACME_EMAIL}
+      PEER_LAN_IP: ${PEER_LAN_IP}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./${CADDYFILE:-Caddyfile.public}:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    networks: [internal]
+
+  # Mode B: outbound-only tunnel to Cloudflare. No router port-forwarding needed.
+  cloudflared:
+    <<: *restart
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+    networks: [internal]
+
+  # Receives cross-copied backups from the SMS tower over SFTP (set it as an SFTP destination there). LAN address only.
+  backup-sftp:
+    <<: *restart
+    profiles: ["backup-target"]
+    image: atmoz/sftp:latest
+    command: kreckbackup:${BACKUP_SFTP_PASSWORD:-change-me}:1001:1001:incoming
+    ports:
+      - "${BACKUP_SFTP_LAN_IP:-127.0.0.1}:2222:22"
+    volumes:
+      - ./incoming:/home/kreckbackup/incoming
+      - sftphostkeys:/etc/ssh
+    networks: [internal]
+
+volumes:
+  dbdata:
+  moodledata:
+  backups:
+  caddydata:
+  caddyconfig:
+  sftphostkeys:
+
+networks:
+  internal:
