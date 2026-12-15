@@ -551,7 +551,7 @@ CREATE TABLE IF NOT EXISTS kreckEventRun (kreckEventRunID INT UNSIGNED AUTO_INCR
 
 // -> 0.5.35: Data & Backups (administrators only): tables + action + permission. Idempotent.
 ++ $count;
-$sql[$count][0] = '0.5.34';
+$sql[$count][0] = '0.5.35';
 $sql[$count][1] = "
 CREATE TABLE IF NOT EXISTS kreckBackupJob (id INT UNSIGNED AUTO_INCREMENT, data MEDIUMTEXT NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
 CREATE TABLE IF NOT EXISTS kreckBackupDest (id INT UNSIGNED AUTO_INCREMENT, data MEDIUMTEXT NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
@@ -564,4 +564,15 @@ INSERT INTO gibbonPermission (gibbonRoleID,gibbonActionID)
  SELECT r.gibbonRoleID,(SELECT gibbonActionID FROM gibbonAction WHERE name='Data & Backups' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge'))
  FROM gibbonRole r WHERE r.name='Administrator'
  AND NOT EXISTS (SELECT 1 FROM gibbonPermission p WHERE p.gibbonRoleID=r.gibbonRoleID AND p.gibbonActionID=(SELECT gibbonActionID FROM gibbonAction WHERE name='Data & Backups' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Kreck Bridge')));end
+";
+
+// -> 0.6.0: read-only assistant API for an external AI client (per-user tokens, audit/limit log, settings). Idempotent.
+++ $count;
+$sql[$count][0] = '0.6.0';
+$sql[$count][1] = "
+CREATE TABLE IF NOT EXISTS kreckApiToken (kreckApiTokenID INT UNSIGNED AUTO_INCREMENT, gibbonPersonID INT(10) UNSIGNED ZEROFILL NOT NULL, tokenHash CHAR(64) NOT NULL, label VARCHAR(60) NOT NULL DEFAULT '', created DATETIME NOT NULL, expires DATETIME NOT NULL, lastUsed DATETIME NULL, revoked ENUM('N','Y') NOT NULL DEFAULT 'N', PRIMARY KEY (kreckApiTokenID), UNIQUE KEY tokenHash (tokenHash), KEY gibbonPersonID (gibbonPersonID)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+CREATE TABLE IF NOT EXISTS kreckApiLog (kreckApiLogID INT UNSIGNED AUTO_INCREMENT, gibbonPersonID INT(10) UNSIGNED ZEROFILL NOT NULL, tool VARCHAR(40) NOT NULL, ok ENUM('Y','N') NOT NULL DEFAULT 'Y', calledAt DATETIME NOT NULL, PRIMARY KEY (kreckApiLogID), KEY person_time (gibbonPersonID, calledAt)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;end
+INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) SELECT 'Kreck Bridge', 'assistantApiEnabled', 'AI Client API Enabled', 'Y lets an external AI client use kreck_api.php with a user-owned token. Off by default.', 'N' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM gibbonSetting WHERE scope='Kreck Bridge' AND name='assistantApiEnabled');end
+INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) SELECT 'Kreck Bridge', 'assistantApiLimit', 'AI Client Lookups per Hour', 'Most lookups one user may run per hour through the AI client API. 0 means no limit.', '300' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM gibbonSetting WHERE scope='Kreck Bridge' AND name='assistantApiLimit');end
+INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) SELECT 'Kreck Bridge', 'assistantStudentsSeeFees', 'Students May Ask About Fees', 'Y lets a student ask the AI client about their own invoices. Parents always can for their linked children.', 'N' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM gibbonSetting WHERE scope='Kreck Bridge' AND name='assistantStudentsSeeFees');end
 ";

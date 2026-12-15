@@ -17,7 +17,7 @@ $description = 'KRECK SMS↔LMS bridge: synchronizes institution manifests, mana
 $entryURL    = 'kreck_home.php';
 $type        = 'Additional';   // Installer rejects anything that is not 'Additional'.
 $category    = 'Other';
-$version     = '0.5.35';        // gibbonModule.version is varchar(8).
+$version     = '0.6.0';        // gibbonModule.version is varchar(8).
 $author      = 'KRECK MicroLearn';
 $url         = 'https://krecke.example';
 
@@ -32,6 +32,9 @@ $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, descrip
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'webhookSecret', 'Shared Webhook Secret', 'Shared HMAC secret used to authenticate LMS change notifications.', '');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'gibbonHeartbeatAt', 'Last SMS-to-LMS Heartbeat', 'Timestamp of the last successful authenticated LMS connection check.', '0');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'moodleHeartbeatAt', 'Last LMS-to-SMS Heartbeat', 'Timestamp of the last successful signed LMS connection check.', '0');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantApiEnabled', 'AI Client API Enabled', 'Y lets an external AI client use kreck_api.php with a user-owned token. Off by default.', 'N');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantApiLimit', 'AI Client Lookups per Hour', 'Most lookups one user may run per hour through the AI client API. 0 means no limit.', '300');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantStudentsSeeFees', 'Students May Ask About Fees', 'Y lets a student ask the AI client about their own invoices. Parents always can for their linked children.', 'N');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'payrollOfficer', 'Payroll Officer', 'Optional. gibbonPersonID of the staff member nudged by the salary reminder CLI about due/overdue payments. Finance staff can also subscribe to the \"Salary Payment Due\" notification event.', '');";
 
 // --- Tables this module owns (CREATE TABLE) ---------------------------------
@@ -266,6 +269,10 @@ $moduleTables[] = "CREATE TABLE `kreckBackupJob` (`id` INT UNSIGNED AUTO_INCREME
 $moduleTables[] = "CREATE TABLE `kreckBackupDest` (`id` INT UNSIGNED AUTO_INCREMENT, `data` MEDIUMTEXT NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
 $moduleTables[] = "CREATE TABLE `kreckBackupRun` (`id` INT UNSIGNED AUTO_INCREMENT, `jobID` INT UNSIGNED NOT NULL DEFAULT 0, `data` MEDIUMTEXT NOT NULL, PRIMARY KEY (`id`), KEY `jobID` (`jobID`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
 $moduleTables[] = "CREATE TABLE `kreckBackupSetting` (`name` VARCHAR(64) NOT NULL, `value` MEDIUMTEXT NULL, PRIMARY KEY (`name`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+
+// AI client API (0.6.0): per-user tokens (hash only) and a content-free audit/limit log.
+$moduleTables[] = "CREATE TABLE `kreckApiToken` (`kreckApiTokenID` INT UNSIGNED AUTO_INCREMENT, `gibbonPersonID` INT(10) UNSIGNED ZEROFILL NOT NULL, `tokenHash` CHAR(64) NOT NULL, `label` VARCHAR(60) NOT NULL DEFAULT '', `created` DATETIME NOT NULL, `expires` DATETIME NOT NULL, `lastUsed` DATETIME NULL, `revoked` ENUM('N','Y') NOT NULL DEFAULT 'N', PRIMARY KEY (`kreckApiTokenID`), UNIQUE KEY `tokenHash` (`tokenHash`), KEY `gibbonPersonID` (`gibbonPersonID`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
+$moduleTables[] = "CREATE TABLE `kreckApiLog` (`kreckApiLogID` INT UNSIGNED AUTO_INCREMENT, `gibbonPersonID` INT(10) UNSIGNED ZEROFILL NOT NULL, `tool` VARCHAR(40) NOT NULL, `ok` ENUM('Y','N') NOT NULL DEFAULT 'Y', `calledAt` DATETIME NOT NULL, PRIMARY KEY (`kreckApiLogID`), KEY `person_time` (`gibbonPersonID`, `calledAt`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;";
 
 // --- Actions (INSERT INTO gibbonAction; permissions granted per flag) --------
 $actionRows = [];
