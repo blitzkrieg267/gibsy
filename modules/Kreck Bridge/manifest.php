@@ -17,7 +17,7 @@ $description = 'KRECK SMS↔LMS bridge: synchronizes institution manifests, mana
 $entryURL    = 'kreck_home.php';
 $type        = 'Additional';   // Installer rejects anything that is not 'Additional'.
 $category    = 'Other';
-$version     = '0.6.0';        // gibbonModule.version is varchar(8).
+$version     = '0.7.0';        // gibbonModule.version is varchar(8).
 $author      = 'KRECK MicroLearn';
 $url         = 'https://krecke.example';
 
@@ -35,6 +35,16 @@ $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, descrip
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantApiEnabled', 'AI Client API Enabled', 'Y lets an external AI client use kreck_api.php with a user-owned token. Off by default.', 'N');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantApiLimit', 'AI Client Lookups per Hour', 'Most lookups one user may run per hour through the AI client API. 0 means no limit.', '300');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantStudentsSeeFees', 'Students May Ask About Fees', 'Y lets a student ask the AI client about their own invoices. Parents always can for their linked children.', 'N');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatEnabled', 'AI Assistant Enabled', 'Y turns on the AI Assistant chat inside this site (menu page and optional button on every page). Off by default.', 'N');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatButton', 'AI Assistant Button on Every Page', 'Y shows a chat button at the bottom of every page for people who may use the assistant (needs the page patch applied in Kreck Settings).', 'Y');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatProvider', 'AI Assistant Provider', 'ollama or openai (any OpenAI-compatible service).', 'ollama');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatEndpoint', 'AI Assistant Endpoint', 'Base URL of the model server, for example https://your-ollama-host:11434 or https://api.example.com/v1.', '');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatModel', 'AI Assistant Model', 'Model name, for example llama3.1:8b or qwen2.5:7b-instruct. Use an instruct model, not a coder model.', '');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatUser', 'AI Assistant Basic-Auth User', 'Optional user name when the model server sits behind basic authentication.', '');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatSecret', 'AI Assistant Password or Key', 'Password (Ollama behind basic auth) or API key (OpenAI-compatible). Kept secret; blank keeps the saved value.', '');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatLimit', 'AI Assistant Messages per Hour', 'Most questions one person may ask per hour. 0 means no limit.', '30');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatGuidance', 'AI Assistant Extra Guidance', 'Optional short text added to every answer prompt, for example the school name or tone.', '');";
+$gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'assistantChatFormat', 'AI Assistant Planner JSON Mode', 'auto asks Ollama for strict JSON on the planning step; off sends no format.', 'auto');";
 $gibbonSetting[] = "INSERT INTO gibbonSetting (scope, name, nameDisplay, description, value) VALUES ('Kreck Bridge', 'payrollOfficer', 'Payroll Officer', 'Optional. gibbonPersonID of the staff member nudged by the salary reminder CLI about due/overdue payments. Finance staff can also subscribe to the \"Salary Payment Due\" notification event.', '');";
 
 // --- Tables this module owns (CREATE TABLE) ---------------------------------
@@ -658,6 +668,27 @@ $actionRows[] = [
     'categoryPermissionStaff'   => 'Y',
     'categoryPermissionStudent' => 'N',
     'categoryPermissionParent'  => 'N',
+    'categoryPermissionOther'   => 'N',
+];
+
+$actionRows[] = [
+    // In-site AI Assistant (chat). Students, parents and Kreck administrators; its own on/off switch lives in Kreck Settings.
+    'name'                      => 'AI Assistant',
+    'precedence'                => 5,
+    'category'                  => 'Bridge',
+    'description'               => 'Ask questions about your own timetable, lessons, homework, marks, attendance and school events in plain words.',
+    'URLList'                   => 'kreck_assistant.php,kreck_assistant_ajax.php',
+    'entryURL'                  => 'kreck_assistant.php',
+    'entrySidebar'              => 'Y',
+    'menuShow'                  => 'Y',
+    'defaultPermissionAdmin'    => 'Y',
+    'defaultPermissionTeacher'  => 'N',
+    'defaultPermissionStudent'  => 'Y',
+    'defaultPermissionParent'   => 'Y',
+    'defaultPermissionSupport'  => 'N',
+    'categoryPermissionStaff'   => 'Y',
+    'categoryPermissionStudent' => 'Y',
+    'categoryPermissionParent'  => 'Y',
     'categoryPermissionOther'   => 'N',
 ];
 
