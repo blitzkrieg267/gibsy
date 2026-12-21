@@ -314,6 +314,20 @@ class KreckAssistantApi
         return $clean;
     }
 
+    /** Chat messages this person has sent in the last hour (audit rows with tool 'chat'). */
+    public function chatMessagesLastHour(int $personID): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM kreckApiLog WHERE gibbonPersonID=:p AND tool='chat' AND calledAt > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+        $stmt->execute(['p' => $personID]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** One content-free audit row per chat message. */
+    public function logChat(int $personID, bool $ok): void
+    {
+        $this->audit($personID, 'chat', $ok);
+    }
+
     private function withinLimit(int $personID): bool
     {
         $limit = (int) $this->setting('assistantApiLimit', '300');

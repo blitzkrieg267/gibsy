@@ -60,7 +60,24 @@ class KreckCorePatch
             . "            \$tabs['KRECK'] = ['label' => 'KRECK', 'content' => \$kreckHome, 'icon' => 'home'];\n"
             . "        }\n";
 
+        // The AI Assistant button: one marked block just before the page is rendered (index.php). Never auto-applied; it is
+        // applied when an administrator saves Kreck Settings with the assistant and its button on, or from KRECK Home.
+        $btnSearch = "echo \$page->render('index.twig.html');\n";
+        $btnBlock = "// KRECK-PATCH-BEGIN assistant-button — managed by the Kreck Bridge module (src/CorePatch.php); the AI Assistant button, shown only when enabled\n"
+            . "if (is_file(\$kreckAi = \$session->get('absolutePath').'/modules/Kreck Bridge/src/AssistantWidget.php')) {\n"
+            . "    try { include_once \$kreckAi; \$page->addFootExtra(kreck_assistant_widget(\$guid, \$connection2, \$session)); } catch (\\Throwable \$e) { /* never break a page */ }\n"
+            . "}\n"
+            . "// KRECK-PATCH-END assistant-button\n\n";
+
         return [
+            'assistant-button' => [
+                'label' => 'AI Assistant button on every page',
+                'file'  => 'index.php',
+                'auto'  => false,
+                'edits' => [
+                    [$btnSearch, $btnBlock . $btnSearch, []],
+                ],
+            ],
             'home-panel' => [
                 'label' => 'KRECK tab on the main Home page (ahead of the Planner tab)',
                 'file'  => 'src/UI/Dashboard/StaffDashboard.php',
@@ -132,8 +149,9 @@ class KreckCorePatch
     /** Apply every patch that is pending (or upgrade an older KRECK patch). Returns the resulting status. */
     public static function ensure(?string $root = null): array
     {
+        $patches = self::patches();
         foreach (self::status($root) as $id => $row) {
-            if (in_array($row['state'], ['pending', 'outdated'], true)) {
+            if (($patches[$id]['auto'] ?? true) && in_array($row['state'], ['pending', 'outdated'], true)) {
                 self::apply($id, $root);
             }
         }

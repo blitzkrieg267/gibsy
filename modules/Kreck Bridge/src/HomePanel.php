@@ -115,6 +115,24 @@ class KreckHomePanel
         ? __('Not configured')
         : ($lastBeat > 0 ? sprintf(__('Last checked %s'), date('j M Y, H:i', $lastBeat)) : __('Never checked'));
 
+    // AI Assistant status (administrators who can open Kreck Settings only).
+    $aiLine = '';
+    if (isActionAccessible($guid, $connection2, '/modules/Kreck Bridge/kreck_settings.php')) {
+        $aiOn = $setting('Kreck Bridge', 'assistantChatEnabled') === 'Y';
+        $aiModel = $setting('Kreck Bridge', 'assistantChatModel');
+        $aiBtn = null;
+        if ($aiOn && $setting('Kreck Bridge', 'assistantChatButton') === 'Y') {
+            try {
+                require_once __DIR__ . '/CorePatch.php';
+                $aiBtn = (KreckCorePatch::status()['assistant-button']['state'] ?? '') === 'applied';
+            } catch (\Throwable $e) {
+                $aiBtn = null;
+            }
+        }
+        $aiLine = __('AI Assistant') . ': ' . ($aiOn ? __('on') . ($aiModel !== '' ? ' · ' . $aiModel : ' · ' . __('no model set')) : __('off'))
+            . ($aiBtn === null ? '' : ' · ' . ($aiBtn ? __('button on every page') : __('button not active yet (open Home page integration)')));
+    }
+
     // Quick actions (filtered to what this user may access).
     $actions = [
         ['kreck_planner_add.php', __('Add a Lesson'), __('Add a lesson or event straight to the calendar with a quick guided form — no approval needed.'), 'M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2M12 13v4M10 15h4'],
@@ -125,6 +143,7 @@ class KreckHomePanel
         ['kreck_marks.php', __('KRECK LMS Marks'), __('Review the gradebook marks exported from the KRECK LMS onto the school record.'), 'M5 13l4 4L19 7'],
         ['kreck_salary.php', __('Staff Salaries'), __('Record recurring staff salary definitions that drive the payroll run.'), 'M12 1v22M17 5H9a3 3 0 000 6h6a3 3 0 010 6H6'],
         ['kreck_data.php', __('Data & Backups'), __('Schedule off-site copies of the database and uploads, or dump and download them now.'), 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7'],
+        ['kreck_assistant.php', __('AI Assistant'), __('Ask questions about the timetable, lessons, homework, marks, attendance and the school calendar in plain words.'), 'M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12zM9 11h.01M12 11h.01M15 11h.01'],
         ['kreck_settings.php', __('KRECK Settings'), __('Set the KRECK LMS endpoint and token, and run the connection heartbeat.'), 'M10 3h4l1 3 3 1v4l-3 1-1 3h-4l-1-3-3-1V7l3-1z'],
     ];
     $visibleActions = [];
@@ -208,6 +227,7 @@ class KreckHomePanel
       <?php echo __('KRECK LMS') . ' · ' . htmlspecialchars($connLabel); ?></span>
     <p class="kh-eyebrow"><?php echo __('KRECK SMS'); ?></p>
     <h1><?php echo htmlspecialchars($schoolName); ?></h1>
+    <?php if ($aiLine !== '') { ?><p class="sub" style="margin:6px 0 0;font-size:.82rem;opacity:.9">&#9679; <?php echo htmlspecialchars($aiLine); ?></p><?php } ?>
     <p class="sub"><?php echo __('The school system of record for your institution — people, classes and finance in one place, connected to the KRECK LMS so learning and administration feel like one product.'); ?></p>
     <div class="kh-cta">
       <?php if (isActionAccessible($guid, $connection2, '/modules/Kreck Bridge/kreck_export.php')) { ?>
