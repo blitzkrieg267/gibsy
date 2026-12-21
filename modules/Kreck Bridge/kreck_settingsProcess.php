@@ -180,6 +180,6 @@ if (!$partialFail && ($_POST['assistantChatEnabled'] ?? '') === 'Y' && ($_POST['
 }
 
 $URL .= $partialFail
-    ? '&return=error2&kreckSettingsError=' . $saveError
+    ? '&return=' . ($saveError === 'bad_endpoint' ? 'error1' : 'error2') . '&kreckSettingsError=' . $saveError
     : '&return=success0&kreckSettingsSave=verified';
 header("Location: {$URL}");

@@ -10,14 +10,20 @@ Roles come from Gibbon itself, never from the caller:
 
 | Role | How it is decided | Tools |
 |---|---|---|
-| student | role category Student | `my_profile`, `my_classes`, `my_attendance`, `my_invoices` (only if the school allows it) |
+| student | role category Student | `my_profile`, `my_classes`, `my_attendance`, `my_timetable`, `my_lessons`, `my_homework`, `search_lessons`, `my_marks`, `school_calendar`, `my_invoices` (only if the school allows it) |
 | parent | role category Parent, plus a family link with *child data access* = Y | `my_children`, and the student tools for one linked child (`child` argument) |
-| admin | Staff role that Gibbon allows to use **Kreck Settings** | `school_overview`, `find_student` |
+| admin | Staff role that Gibbon allows to use **Kreck Settings** | `school_overview`, `find_student`, `student_summary`, `student_marks`, `students_needing_attention`, `search_lessons`, `school_calendar` |
 | teacher / other staff | recognised, not served in this release | none |
 
 A parent with several children is asked which one ("choose_child"). A student's `child` argument is ignored.
 Arguments are checked against each tool's schema, results are capped at 20 KB, and every call is logged (who, which
 tool, success: never the arguments or the data) and limited per hour.
+
+Lessons, homework, marks and search only return what the teacher published to that audience (`viewableStudents` /
+`viewableParents` on lessons and markbook columns, finished columns only). Teacher notes are never returned. An
+administrator names a student in words ("Amara Mokoena"); if two match, the tool returns a short pick-list.
+
+The in-site chat (`docs/AI_ASSISTANT.md`) uses these same lookups, with its own on/off switch and its own limit.
 
 ## Turn it on (administrator, command line)
 
